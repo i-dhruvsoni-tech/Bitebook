@@ -145,31 +145,49 @@ require_once __DIR__ . '/includes/header.php';
                 <img src="<?= str_starts_with($recipe['image'], 'http') ? e($recipe['image']) : UPLOAD_URL . e($recipe['image']) ?>" alt="<?= e($recipe['title']) ?>">
             </div>
 
-            <!-- YouTube Video Embed (if provided) -->
+            <!-- Video Embed (YouTube, Instagram, or Facebook) with Language Synchronization -->
             <?php 
-                $ytVideoId = !empty($recipe['video_url']) ? getYouTubeVideoId($recipe['video_url']) : null;
-                if ($ytVideoId): 
+                $activeVideoUrl = tRecipeVideo($recipe);
+                $videoInfo = !empty($activeVideoUrl) ? getVideoPlatformInfo($activeVideoUrl) : null;
+                if ($videoInfo): 
+                    $currentLangName = ['en' => 'English', 'hi' => 'हिन्दी', 'gu' => 'ગુજરાતી'][getCurrentLang()] ?? 'English';
             ?>
                 <div class="recipe-video-section" style="margin-bottom: 28px; background: var(--bg-card); border-radius: 16px; padding: 20px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
                         <h3 style="font-size: 1.2rem; margin: 0; display: flex; align-items: center; gap: 8px; color: var(--text-primary);">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="#EF4444"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-                            Video Tutorial
+                            <?= $videoInfo['icon'] ?>
+                            <?= e($videoInfo['name']) ?> Video Tutorial
+                            <span class="badge" style="background: rgba(var(--primary-rgb, 255, 107, 53), 0.15); color: var(--primary); font-size: 0.75rem; padding: 2px 8px; border-radius: 12px; margin-left: 4px;">
+                                🌐 <?= e($currentLangName) ?>
+                            </span>
                         </h3>
-                        <a href="https://www.youtube.com/watch?v=<?= e($ytVideoId) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="font-size: 0.8rem; padding: 4px 10px;">
-                            Watch on YouTube ↗
+                        <a href="<?= e($videoInfo['watch_url']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="font-size: 0.8rem; padding: 4px 10px;">
+                            Watch on <?= e($videoInfo['name']) ?> ↗
                         </a>
                     </div>
-                    <div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 12px; background: #000;">
-                        <iframe 
-                            src="https://www.youtube-nocookie.com/embed/<?= e($ytVideoId) ?>?rel=0" 
-                            title="Recipe Video Tutorial" 
-                            frameborder="0" 
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-                            allowfullscreen 
-                            style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;">
-                        </iframe>
-                    </div>
+                    <?php if ($videoInfo['platform'] === 'instagram'): ?>
+                        <div style="max-width: 500px; margin: 0 auto; overflow: hidden; border-radius: 12px;">
+                            <iframe 
+                                src="<?= e($videoInfo['embed_url']) ?>" 
+                                title="Instagram Video Tutorial" 
+                                frameborder="0" 
+                                scrolling="no" 
+                                allowtransparency="true" 
+                                style="width: 100%; min-height: 520px; border: none; overflow: hidden;">
+                            </iframe>
+                        </div>
+                    <?php else: ?>
+                        <div style="position: relative; padding-bottom: <?= $videoInfo['aspect_ratio'] ?>; height: 0; overflow: hidden; border-radius: 12px; background: #000;">
+                            <iframe 
+                                src="<?= e($videoInfo['embed_url']) ?>" 
+                                title="Recipe Video Tutorial" 
+                                frameborder="0" 
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                                allowfullscreen 
+                                style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;">
+                            </iframe>
+                        </div>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
 

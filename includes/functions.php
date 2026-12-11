@@ -295,9 +295,9 @@ function getRecipeComments(PDO $pdo, int $recipeId): array {
 function findRecipesByIngredients(PDO $pdo, array $userIngredients): array {
     if (empty($userIngredients)) return [];
 
-    $cleanUser = array_map(function($i) {
-        return strtolower(trim($i));
-    }, array_filter($userIngredients));
+    $cleanUser = array_values(array_unique(array_map(function($i) {
+        return mb_strtolower(trim($i), 'UTF-8');
+    }, array_filter($userIngredients))));
 
     $stmt = $pdo->query("
         SELECT r.*, c.name as category_name, c.slug as category_slug,
@@ -319,13 +319,22 @@ function findRecipesByIngredients(PDO $pdo, array $userIngredients): array {
 
         $matchedList = [];
         $missingList = [];
+        $matchedTokens = [];
 
         foreach ($ingredients as $ing) {
-            $ingLower = strtolower($ing);
+            $ingLower = mb_strtolower($ing, 'UTF-8');
             $found = false;
             foreach ($cleanUser as $u) {
-                if ($u !== '' && (str_contains($ingLower, $u) || str_contains($u, $ingLower))) {
+                if ($u === '') continue;
+                // Use word boundary for short ASCII terms to avoid false positives (e.g. "oil" in "boiled")
+                if (preg_match('/^[a-z0-9\s]+$/', $u) && strlen($u) <= 5) {
+                    $hit = (bool)preg_match('/\b' . preg_quote($u, '/') . 's?\b/i', $ingLower);
+                } else {
+                    $hit = (mb_strpos($ingLower, $u, 0, 'UTF-8') !== false || mb_strpos($u, $ingLower, 0, 'UTF-8') !== false);
+                }
+                if ($hit) {
                     $found = true;
+                    $matchedTokens[$u] = true;
                     break;
                 }
             }
@@ -336,26 +345,37 @@ function findRecipesByIngredients(PDO $pdo, array $userIngredients): array {
             }
         }
 
+        // Also check title and tags for direct dish/ingredient relevance bonus
+        $titleTagsLower = mb_strtolower(($recipe['title'] ?? '') . ' ' . ($recipe['tags'] ?? ''), 'UTF-8');
+        $titleTagHits = 0;
+        foreach ($cleanUser as $u) {
+            if ($u !== '' && mb_strpos($titleTagsLower, $u, 0, 'UTF-8') !== false) {
+                $titleTagHits++;
+            }
+        }
+
         $matchedCount = count($matchedList);
         $totalCount = count($ingredients);
 
-        if ($matchedCount > 0) {
+        if ($matchedCount > 0 || $titleTagHits > 0) {
+            $basePct = round(($matchedCount / max(1, $totalCount)) * 100);
+            $userCoverage = round((count($matchedTokens) / max(1, count($cleanUser))) * 100);
+            $score = ($matchedCount * 10) + ($titleTagHits * 25) + $userCoverage + ($basePct * 0.5);
+
             $recipe['matched_count'] = $matchedCount;
             $recipe['total_ingredients'] = $totalCount;
             $recipe['missing_ingredients'] = $missingList;
             $recipe['matched_ingredients'] = $matchedList;
             $recipe['missing_list'] = $missingList;
             $recipe['matched_list'] = $matchedList;
-            $recipe['match_percentage'] = round(($matchedCount / max(1, $totalCount)) * 100);
+            $recipe['match_percentage'] = $basePct;
+            $recipe['_relevance_score'] = $score;
             $results[] = $recipe;
         }
     }
 
     usort($results, function($a, $b) {
-        if ($b['matched_count'] === $a['matched_count']) {
-            return $b['match_percentage'] <=> $a['match_percentage'];
-        }
-        return $b['matched_count'] <=> $a['matched_count'];
+        return ($b['_relevance_score'] ?? 0) <=> ($a['_relevance_score'] ?? 0);
     });
 
     return $results;
@@ -376,22 +396,62 @@ function getAdminStats(PDO $pdo): array {
 }
 
 /**
- * Extract YouTube Video ID from any standard or shortened YouTube URL
+ * Video Embed and Player Info Helper
+ * Supports YouTube, Instagram Reels/Posts, and Facebook Videos
  */
 function getYouTubeVideoId(?string $url): ?string {
     if (empty($url)) return null;
     $url = trim($url);
-    
-    // Match various YouTube formats:
-    // https://www.youtube.com/watch?v=XXXX
-    // https://youtu.be/XXXX
-    // https://www.youtube.com/embed/XXXX
-    // https://www.youtube.com/shorts/XXXX
-    // https://m.youtube.com/watch?v=XXXX
     $pattern = '/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/ ]{11})/i';
     if (preg_match($pattern, $url, $matches)) {
         return $matches[1];
     }
+    return null;
+}
+
+function getVideoPlatformInfo(?string $url): ?array {
+    if (empty($url)) return null;
+    $url = trim($url);
+
+    // 1. YouTube
+    $ytId = getYouTubeVideoId($url);
+    if ($ytId) {
+        return [
+            'platform' => 'youtube',
+            'name' => 'YouTube',
+            'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="#EF4444"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+            'embed_url' => 'https://www.youtube-nocookie.com/embed/' . $ytId . '?rel=0',
+            'watch_url' => 'https://www.youtube.com/watch?v=' . $ytId,
+            'aspect_ratio' => '56.25%'
+        ];
+    }
+
+    // 2. Instagram (Reels & Posts)
+    // Matches: instagram.com/reel/CODE or instagram.com/p/CODE
+    if (preg_match('/instagram\.com\/(?:reel|p)\/([a-zA-Z0-9_\-]+)/i', $url, $m)) {
+        $igCode = $m[1];
+        return [
+            'platform' => 'instagram',
+            'name' => 'Instagram',
+            'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E1306C" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>',
+            'embed_url' => 'https://www.instagram.com/p/' . $igCode . '/embed/',
+            'watch_url' => 'https://www.instagram.com/reel/' . $igCode . '/',
+            'aspect_ratio' => '100%' // standard square/portrait for reels
+        ];
+    }
+
+    // 3. Facebook Video / Reels
+    if (str_contains($url, 'facebook.com') || str_contains($url, 'fb.watch')) {
+        return [
+            'platform' => 'facebook',
+            'name' => 'Facebook',
+            'icon' => '<svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
+            'embed_url' => 'https://www.facebook.com/plugins/video.php?href=' . urlencode($url) . '&show_text=0',
+            'watch_url' => $url,
+            'aspect_ratio' => '56.25%'
+        ];
+    }
+
     return null;
 }
 

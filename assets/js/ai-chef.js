@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Bitebook - AI Chef Assistant Interactivity
  * Features: Natural Language Ingredient Processing, Multi-Language Speech Recognition, Catalog Matching, AI Recipes
  */
@@ -6,8 +6,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('aiChefForm');
     const promptInput = document.getElementById('aiPromptInput');
-    const voiceBtn = document.getElementById('aiVoiceBtn');
-    const voiceStatus = document.getElementById('voiceStatusText');
     const loadingState = document.getElementById('aiLoadingState');
     const resultsContainer = document.getElementById('aiResultsContainer');
     const detectedPills = document.getElementById('aiDetectedPills');
@@ -18,13 +16,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const sharePlanBtn = document.getElementById('aiSharePlanBtn');
 
     const currentLang = window.BitebookCurrentLang || 'en';
+    const quickIngChips = document.querySelectorAll('.quick-ing-chip');
 
     // Localized dictionary for JS UI
     const i18n = {
         en: {
-            voiceIdle: 'Voice Input',
-            voiceListening: 'Listening...',
+            voiceIdle: 'Tap microphone to speak your ingredients',
+            voiceListening: 'Listening... speak now',
             voiceCaptured: 'Voice captured!',
+            voiceNoSupport: 'Voice input is not supported in this browser. Use Quick Add chips or type below.',
+            voiceErrPerm: 'Microphone permission denied. Please allow mic access in your browser.',
+            voiceErrNetwork: 'Voice service blocked (common in Brave Shields/offline). Try Chrome/Edge or use Quick Add chips.',
+            voiceErrNoSpeech: 'No speech detected. Please speak closer to the mic.',
+            emptyPrompt: 'Please tell the AI Chef what ingredients or items you have.',
+            generalMix: 'General pantry mix',
+            specialLabel: 'Special',
             match: 'Match',
             ready: 'Ready',
             missing: 'Missing',
@@ -43,9 +49,16 @@ document.addEventListener('DOMContentLoaded', () => {
             noMatchesSub: 'Check our custom AI Chef creations below, designed specifically for your ingredients!'
         },
         hi: {
-            voiceIdle: 'आवाज से इनपुट',
-            voiceListening: 'सुन रहा है...',
-            voiceCaptured: 'आवाज दर्ज हो गई!',
+            voiceIdle: 'सामग्री बोलने के लिए माइक दबाएं',
+            voiceListening: 'सुन रहा हूँ... अब बोलें',
+            voiceCaptured: 'आवाज़ दर्ज हो गई!',
+            voiceNoSupport: 'इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है। नीचे दी गई सामग्री चुनें या टाइप करें।',
+            voiceErrPerm: 'माइक्रोफोन की अनुमति नहीं मिली। कृपया ब्राउज़र में माइक अनुमति दें।',
+            voiceErrNetwork: 'वॉइस सेवा ब्लॉक है (Brave/ऑफ़लाइन में होता है)। कृपया टाइप करें या सामग्री चुनें।',
+            voiceErrNoSpeech: 'कोई आवाज़ सुनाई नहीं दी। कृपया फिर से बोलें।',
+            emptyPrompt: 'कृपया बताएं कि आपके पास कौन सी सामग्री है।',
+            generalMix: 'सामान्य रसोई सामग्री',
+            specialLabel: 'विशेष',
             match: 'मैच',
             ready: 'मौजूद',
             missing: 'आवश्यक',
@@ -64,9 +77,16 @@ document.addEventListener('DOMContentLoaded', () => {
             noMatchesSub: 'नीचे दी गई एआई शेफ की विशेष रचनाएं देखें, जो आपकी सामग्री के अनुसार बनाई गई हैं!'
         },
         gu: {
-            voiceIdle: 'અવાજ ઇનપુટ',
-            voiceListening: 'સાંભળી રહ્યું છે...',
+            voiceIdle: 'સામગ્રી બોલવા માટે માઇક દબાવો',
+            voiceListening: 'સાંભળી રહ્યો છું... હવે બોલો',
             voiceCaptured: 'અવાજ રેકોર્ડ થઈ ગયો!',
+            voiceNoSupport: 'આ બ્રાઉઝરમાં વૉઇસ ઇનપુટ સપોર્ટેડ નથી. નીચેથી સામગ્રી પસંદ કરો અથવા ટાઇપ કરો.',
+            voiceErrPerm: 'માઇક્રોફોનની પરવાનગી નથી. કૃપા કરીને બ્રાઉઝરમાં માઇક ચાલુ કરો.',
+            voiceErrNetwork: 'વૉઇસ સેવા બ્લોક છે (Brave/ઓફલાઇન). કૃપા કરીને ટાઇપ કરો અથવા સામગ્રી પસંદ કરો.',
+            voiceErrNoSpeech: 'કોઈ અવાજ સંભળાયો નહીં. કૃપા કરીને ફરી બોલો.',
+            emptyPrompt: 'કૃપા કરીને જણાવો કે તમારી પાસે કઈ સામગ્રી છે.',
+            generalMix: 'સામાન્ય રસોડાની સામગ્રી',
+            specialLabel: 'ખાસ',
             match: 'મેળ',
             ready: 'હાજર',
             missing: 'બાકી',
@@ -90,74 +110,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Preset Chip Click
     presetChips.forEach(chip => {
+        if (chip.classList.contains('quick-ing-chip')) return;
         chip.addEventListener('click', () => {
             promptInput.value = chip.getAttribute('data-prompt');
             form.dispatchEvent(new Event('submit'));
         });
     });
 
-    // Voice Recognition with Multi-language Speech Recognition
-    if (voiceBtn && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        const recognition = new SpeechRec();
-        recognition.continuous = false;
-
-        // Auto language mapping
-        if (currentLang === 'gu') {
-            recognition.lang = 'gu-IN';
-        } else if (currentLang === 'hi') {
-            recognition.lang = 'hi-IN';
-        } else {
-            recognition.lang = 'en-IN';
-        }
-
-        let isListening = false;
-
-        voiceBtn.addEventListener('click', () => {
-            if (isListening) {
-                recognition.stop();
-            } else {
-                try {
-                    recognition.start();
-                    isListening = true;
-                    voiceBtn.classList.add('listening');
-                    voiceStatus.textContent = dict.voiceListening;
-                } catch (err) {
-                    isListening = false;
-                }
+    // Quick-Tap Ingredient Chips
+    quickIngChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            const ing = chip.getAttribute('data-ing');
+            const currentVal = promptInput.value.trim();
+            if (!currentVal) {
+                promptInput.value = ing;
+            } else if (!currentVal.toLowerCase().includes(ing.toLowerCase())) {
+                promptInput.value = `${currentVal}, ${ing}`;
             }
+            promptInput.focus();
         });
-
-        recognition.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            promptInput.value = promptInput.value ? `${promptInput.value}, ${transcript}` : transcript;
-            isListening = false;
-            voiceBtn.classList.remove('listening');
-            voiceStatus.textContent = dict.voiceIdle;
-            if (window.showToast) window.showToast(dict.voiceCaptured, 'success');
-        };
-
-        recognition.onerror = () => {
-            isListening = false;
-            voiceBtn.classList.remove('listening');
-            voiceStatus.textContent = dict.voiceIdle;
-        };
-
-        recognition.onend = () => {
-            isListening = false;
-            voiceBtn.classList.remove('listening');
-            voiceStatus.textContent = dict.voiceIdle;
-        };
-    } else if (voiceBtn) {
-        voiceBtn.style.display = 'none';
-    }
+    });
 
     // Form Submission
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const prompt = promptInput.value.trim();
         if (!prompt) {
-            alert(currentLang === 'gu' ? 'àª•à«ƒàªªàª¾ àª•àª°à«€ àªœàª£àª¾àªµà«‹ àª¤àª®àª¾àª°à«€ àªªàª¾àª¸à«‡ àª•àªˆ àª¸àª¾àª®àª—à«àª°à«€ àª›à«‡.' : (currentLang === 'hi' ? 'à¤•à¥ƒà¤ªà¤¯à¤¾ à¤¬à¤¤à¤¾à¤à¤‚ à¤•à¤¿ à¤†à¤ªà¤•à¥‡ à¤ªà¤¾à¤¸ à¤•à¥à¤¯à¤¾ à¤¸à¤¾à¤®à¤—à¥à¤°à¥€ à¤¹à¥ˆà¥¤' : 'Please tell the AI Chef what ingredients or items you have.'));
+            alert(dict.emptyPrompt);
             return;
         }
 
@@ -192,9 +171,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function renderResults(data) {
-        // 1. Detected Ingredients Pills
+        // 1. Detected Ingredients Pills (localized)
         detectedPills.innerHTML = '';
-        const items = data.extracted_ingredients || [];
+        const items = data.extracted_ingredients_display || data.extracted_ingredients || [];
         if (items.length > 0) {
             items.forEach(ing => {
                 const span = document.createElement('span');
@@ -204,7 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 detectedPills.appendChild(span);
             });
         } else {
-            detectedPills.innerHTML = '<span style="color:var(--text-muted); font-size:0.85rem;">General pantry mix</span>';
+            detectedPills.innerHTML = `<span style="color:var(--text-muted); font-size:0.85rem;">${escapeHtml(dict.generalMix)}</span>`;
         }
 
         // 2. Catalog Matches
@@ -293,7 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
             card.innerHTML = `
                 <div class="ai-creation-header">
                     <div>
-                        <span class="ai-creation-badge">Special #${idx + 1} &bull; ${dish.difficulty}</span>
+                        <span class="ai-creation-badge">${dict.specialLabel} #${idx + 1} &bull; ${dish.difficulty}</span>
                         <h3 class="ai-creation-title">${escapeHtml(dish.title)}</h3>
                     </div>
                     <span class="ai-creation-time">${dish.time}</span>

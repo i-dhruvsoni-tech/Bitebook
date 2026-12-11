@@ -209,8 +209,9 @@ function buildFilterUrl(array $overrides = []): string {
                                 <span class="badge badge-<?= strtolower($recipe['difficulty']) ?>"><?= t(strtolower($recipe['difficulty'])) ?></span>
                             <?php endif; ?>
                             <?php if (!empty($recipe['video_url'])): ?>
-                                <span class="badge" style="background: rgba(239, 68, 68, 0.9); color: #fff; display: inline-flex; align-items: center; gap: 3px;" title="Includes Video Tutorial">
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Video
+                                <?php $platform = getVideoPlatformInfo($recipe['video_url']); ?>
+                                <span class="badge" style="background: <?= ($platform && $platform['platform'] === 'instagram') ? 'linear-gradient(45deg, #f09433 0%, #dc2743 50%, #bc1888 100%)' : (($platform && $platform['platform'] === 'facebook') ? '#1877F2' : 'rgba(239, 68, 68, 0.95)') ?>; color: #fff; display: inline-flex; align-items: center; gap: 3px;" title="Includes <?= e($platform['name'] ?? 'Video') ?> Tutorial">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> <?= e($platform['name'] ?? 'Video') ?>
                                 </span>
                             <?php endif; ?>
                         </div>

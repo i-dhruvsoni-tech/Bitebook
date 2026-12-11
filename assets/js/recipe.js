@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Bitebook - Recipe Detail Interactivity
  * Features: Serving Scaler, Checklist, Countdown Timers, Cook Mode & Shopping List
  */
@@ -184,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }).catch(() => {});
 
         if (window.showToast) {
-            window.showToast(`Added ${ingredients.length} ingredients to Shopping List! ðŸ›’`, 'success');
+            window.showToast(`Added ${ingredients.length} ingredients to Shopping List! 🛒`, 'success');
         } else {
             alert(`Added ${ingredients.length} ingredients to your Shopping List!`);
         }
@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (cookPrevBtn) cookPrevBtn.disabled = currentStepIdx === 0;
             if (cookNextBtn) {
                 if (currentStepIdx === steps.length - 1) {
-                    cookNextBtn.innerHTML = 'ðŸŽ‰ Finish Cooking!';
+                    cookNextBtn.innerHTML = '🎉 Finish Cooking!';
                     cookNextBtn.classList.add('btn-finish');
                 } else {
                     cookNextBtn.innerHTML = 'Next Step &rarr;';
@@ -328,8 +328,8 @@ document.addEventListener('DOMContentLoaded', () => {
             utterance.pitch = 1.0;
             window.speechSynthesis.speak(utterance);
             if (cookSpeechBtn) {
-                cookSpeechBtn.textContent = 'ðŸ”Š Speaking...';
-                utterance.onend = () => { cookSpeechBtn.textContent = 'ðŸ”Š Speak'; };
+                cookSpeechBtn.textContent = '🔊 Speaking...';
+                utterance.onend = () => { cookSpeechBtn.textContent = '🔊 Speak'; };
             }
         }
 
@@ -338,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if ('wakeLock' in navigator) {
                 try {
                     wakeLock = await navigator.wakeLock.request('screen');
-                    if (cookWakeLockBtn) cookWakeLockBtn.textContent = 'ðŸ’¡ Awake: ON';
+                    if (cookWakeLockBtn) cookWakeLockBtn.textContent = '💡 Awake: ON';
                 } catch (err) {}
             }
         }
@@ -347,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (wakeLock) {
                 wakeLock.release().catch(() => {});
                 wakeLock = null;
-                if (cookWakeLockBtn) cookWakeLockBtn.textContent = 'ðŸ’¡ Keep Awake';
+                if (cookWakeLockBtn) cookWakeLockBtn.textContent = '💡 Keep Awake';
             }
         }
 
@@ -371,7 +371,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else {
                     // Celebration finish
                     if (window.showToast) {
-                        window.showToast('ðŸŽ‰ Bravo! You finished cooking this recipe!', 'success');
+                        window.showToast('🎉 Bravo! You finished cooking this recipe!', 'success');
                     }
                     closeCookMode();
                     const reviewSection = document.getElementById('reviews');

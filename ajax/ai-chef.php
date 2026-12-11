@@ -9,37 +9,54 @@ $input = json_decode(file_get_contents('php://input'), true);
 $prompt = trim($input['prompt'] ?? '');
 $diet = trim($input['diet'] ?? 'all');
 $lang = trim($input['lang'] ?? getCurrentLang());
+if (in_array($lang, ['en', 'hi', 'gu'], true)) {
+    $_SESSION['lang'] = $lang;
+}
 
 if (empty($prompt)) {
-    echo json_encode(['success' => false, 'error' => 'Please tell the AI Chef what ingredients or items you have.']);
+    $emptyMsg = $lang === 'gu' ? 'કૃપા કરીને જણાવો તમારી પાસે કઈ સામગ્રી છે.' : ($lang === 'hi' ? 'कृपया बताएं कि आपके पास क्या सामग्री है।' : 'Please tell the AI Chef what ingredients or items you have.');
+    echo json_encode(['success' => false, 'error' => $emptyMsg], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-// 1. Multilingual Culinary Dictionary (English, Hindi, Gujarati)
+// 1. Comprehensive Multilingual Culinary Dictionary (English, Hindi, Gujarati, Hinglish, Gujlish)
 $ingredientAliases = [
-    'potato' => ['potato', 'potatoes', 'aloo', 'batata', 'alu', 'आलू', 'बटाटा', 'બટાટા', 'બટેટા', 'બટેકા'],
+    'potato' => ['potato', 'potatoes', 'aloo', 'alu', 'batata', 'bataka', 'आलू', 'बटाटा', 'બટાટા', 'બટેટા', 'બટેકા'],
     'onion' => ['onion', 'onions', 'pyaz', 'pyaaz', 'dungri', 'kanda', 'प्याज', 'कांदा', 'ડુંગળી', 'કાંદા'],
     'tomato' => ['tomato', 'tomatoes', 'tamatar', 'tameta', 'टमाटर', 'ટામેટા', 'ટામેટાં'],
-    'garlic' => ['garlic', 'lasan', 'lahsun', 'लहसुन', 'લસણ'],
+    'garlic' => ['garlic', 'lasan', 'lahsun', 'lehsun', 'लहसुन', 'લસણ'],
     'ginger' => ['ginger', 'adrak', 'aadu', 'अदरक', 'આદુ'],
-    'green chili' => ['green chili', 'green chillies', 'green chilli', 'chilli', 'mirchi', 'हरी मिर्च', 'મરચા', 'લીલા મરચા', 'મરચું'],
-    'rice' => ['rice', 'chawal', 'bhat', 'khichdi', 'चावल', 'भात', 'ભાત', 'ખીચડી', 'ખિચડી'],
-    'wheat flour' => ['wheat flour', 'atta', 'gehu ka atta', 'thepla', 'rotli', 'आटा', 'गेहूं का आटा', 'લોટ', 'ઘઉંનો લોટ', 'થેપલા'],
-    'besan' => ['besan', 'gram flour', 'chana flour', 'बेसन', 'ચણાનો લોટ', 'બેસન'],
-    'curd' => ['curd', 'yogurt', 'dahi', 'chaas', 'buttermilk', 'दही', 'छाछ', 'દહીં', 'છાશ'],
-    'paneer' => ['paneer', 'cheese', 'cottage cheese', 'पनीर', 'પનીર', 'ચીઝ'],
-    'ghee' => ['ghee', 'desi ghee', 'butter', 'oil', 'mustard oil', 'घी', 'मक्खन', 'तेल', 'ઘી', 'માખણ', 'તેલ'],
+    'green chili' => ['green chili', 'green chillies', 'green chilli', 'chili', 'chilli', 'mirchi', 'marcha', 'हरी मिर्च', 'मिर्च', 'મરચા', 'લીલા મરચા', 'મરચું'],
+    'rice' => ['rice', 'chawal', 'bhat', 'khichdi', 'poha', 'चावल', 'भात', 'खिचड़ी', 'ભાત', 'ખીચડી', 'ખિચડી', 'ચોખા'],
+    'wheat flour' => ['wheat flour', 'atta', 'gehu ka atta', 'thepla', 'rotli', 'roti', 'puri', 'आटा', 'गेहूं का आटा', 'थेपला', 'લોટ', 'ઘઉંનો લોટ', 'થેપલા', 'રોટલી'],
+    'besan' => ['besan', 'gram flour', 'chana flour', 'dhokla', 'khaman', 'handvo', 'patra', 'fafda', 'बेसन', 'ढोकला', 'खमन', 'ચણાનો લોટ', 'બેસન', 'ઢોકળા', 'ખમણ'],
+    'curd' => ['curd', 'yogurt', 'dahi', 'chaas', 'buttermilk', 'kadhi', 'shrikhand', 'दही', 'छाछ', 'कढ़ी', 'દહીં', 'છાશ', 'કઢી'],
+    'paneer' => ['paneer', 'cottage cheese', 'cheese', 'पनीर', 'પનીર', 'ચીઝ'],
+    'oil' => ['oil', 'oli', 'cooking oil', 'groundnut oil', 'mustard oil', 'olive oil', 'tel', 'तेल', 'તેલ', 'સીંગતેલ'],
+    'ghee' => ['ghee', 'desi ghee', 'butter', 'makkhan', 'घी', 'मक्खन', 'ઘી', 'માખણ'],
     'methi' => ['methi', 'fenugreek', 'fenugreek leaves', 'मेथी', 'મેથી'],
     'spinach' => ['spinach', 'palak', 'पालक', 'પાલક'],
-    'coriander' => ['coriander', 'cilantro', 'kothmir', 'धनिया', 'हरा धनिया', 'કોથમરી', 'કોથમીર'],
-    'curry leaves' => ['curry leaves', 'kadi patta', 'kadipatta', 'करी पत्ता', 'લીમડો', 'મીઠો લીમડો'],
-    'bread' => ['bread', 'toast', 'पाव', 'ब्रेड', 'ટોસ્ટ', 'બ્રેડ', 'પાઉં'],
-    'peas' => ['peas', 'green peas', 'matar', 'lilva', 'toovar', 'मटर', 'લીલા વટાણા', 'વટાણા', 'લીલવા', 'તુવેર'],
-    'brinjal' => ['eggplant', 'brinjal', 'baingan', 'ringna', 'ringan', 'बैंगन', 'રીંગણા', 'રીંગણ', 'ઓળો'],
-    'milk' => ['milk', 'doodh', 'दूध', 'દૂધ'],
-    'jaggery' => ['jaggery', 'gud', 'sugar', 'sakkar', 'गुड़', 'चीनी', 'ગોળ', 'ખાંડ'],
-    'dry fruits' => ['almonds', 'badam', 'cashew', 'kaju', 'pista', 'pistachio', 'काजू', 'बादाम', 'કાજુ', 'બદામ', 'પિસ્તા'],
-    'sesame' => ['sesame', 'sesame seeds', 'til', 'peanuts', 'singdana', 'तिल', 'मूंगफली', 'તલ', 'સીંગદાણા']
+    'coriander' => ['coriander', 'cilantro', 'kothmir', 'dhania', 'dhaniya', 'धनिया', 'हरा धनिया', 'કોથમરી', 'કોથમીર', 'ધાણા'],
+    'curry leaves' => ['curry leaves', 'kadi patta', 'kadipatta', 'limbdo', 'मीठा नीम', 'करी पत्ता', 'લીમડો', 'મીઠો લીમડો'],
+    'bread' => ['bread', 'toast', 'pav', 'पाव', 'ब्रेड', 'ટોસ્ટ', 'બ્રેડ', 'પાઉં'],
+    'peas' => ['peas', 'green peas', 'matar', 'vatana', 'lilva', 'toovar', 'tuver', 'मटर', 'લીલા વટાણા', 'વટાણા', 'લીલવા', 'તુવેર'],
+    'brinjal' => ['eggplant', 'brinjal', 'baingan', 'ringna', 'ringan', 'ravaiya', 'बैंगन', 'રીંગણા', 'રીંગણ', 'રવૈયા'],
+    'milk' => ['milk', 'doodh', 'dudh', 'दूध', 'દૂધ'],
+    'jaggery' => ['jaggery', 'gud', 'gol', 'sugar', 'sakkar', 'khand', 'गुड़', 'चीनी', 'शक्कर', 'ગોળ', 'ખાંડ', 'સાકર'],
+    'dry fruits' => ['almonds', 'badam', 'cashew', 'kaju', 'pista', 'pistachio', 'dry fruits', 'काजू', 'बादाम', 'पिस्ता', 'કાજુ', 'બદામ', 'પિસ્તા', 'ડ્રાયફ્રૂટ્સ'],
+    'sesame' => ['sesame', 'sesame seeds', 'til', 'tal', 'peanuts', 'singdana', 'moongfali', 'तिल', 'मूंगफली', 'તલ', 'સીંગદાણા'],
+    'sev' => ['sev', 'sev tameta', 'ratlami sev', 'सेव', 'સેવ'],
+    'turmeric' => ['turmeric', 'haldi', 'haldar', 'हल्दी', 'હળદર'],
+    'cumin' => ['cumin', 'jeera', 'jiru', 'जीरा', 'જીરું'],
+    'mustard' => ['mustard', 'mustard seeds', 'rai', 'राई', 'રાઈ'],
+    'ajwain' => ['ajwain', 'carom seeds', 'ajmo', 'अजवाइन', 'અજમો'],
+    'lemon' => ['lemon', 'lime', 'nimbu', 'limbu', 'नींबू', 'લીંબુ'],
+    'tamarind' => ['tamarind', 'imli', 'amli', 'इमली', 'આમલી'],
+    'dal' => ['dal', 'lentil', 'lentils', 'moong', 'toor', 'chana dal', 'dhokli', 'दाल', 'मूंग', 'દાળ', 'મગ', 'તુવેર'],
+    'coconut' => ['coconut', 'nariyal', 'kopru', 'नारियल', 'નાળિયેર', 'કોપરું'],
+    'cabbage' => ['cabbage', 'patta gobhi', 'kobi', 'पत्तागोभी', 'કોબીજ', 'કોબી'],
+    'carrot' => ['carrot', 'gajar', 'गाजर', 'ગાજર'],
+    'maida' => ['maida', 'all purpose flour', 'momo', 'momos', 'jalebi', 'मैदा', 'मोमो', 'મેંદો', 'મોમો']
 ];
 
 $promptLower = mb_strtolower($prompt, 'UTF-8');
@@ -48,8 +65,13 @@ $extracted = [];
 foreach ($ingredientAliases as $canonical => $aliases) {
     foreach ($aliases as $alias) {
         $aliasLower = mb_strtolower($alias, 'UTF-8');
-        // Check substring containment in prompt
-        if (mb_strpos($promptLower, $aliasLower, 0, 'UTF-8') !== false) {
+        $matched = false;
+        if (preg_match('/^[a-z0-9\s\-]+$/', $aliasLower) && strlen($aliasLower) <= 4) {
+            $matched = (bool)preg_match('/\b' . preg_quote($aliasLower, '/') . 's?\b/i', $promptLower);
+        } else {
+            $matched = (mb_strpos($promptLower, $aliasLower, 0, 'UTF-8') !== false);
+        }
+        if ($matched) {
             if (!in_array($canonical, $extracted, true)) {
                 $extracted[] = $canonical;
             }
@@ -63,12 +85,14 @@ if (empty($extracted)) {
     $rawTokens = preg_split('/[,;\.\n]+|\band\b|\bwith\b|\bhave\b|और|तथा|અને|સાથે/iu', $promptLower);
     foreach ($rawTokens as $tok) {
         $clean = trim(preg_replace('/[^\p{L}\p{N}\s]/u', '', $tok));
-        $clean = trim(preg_replace('/\b(i|have|some|few|leftover|little|bit|of|in|my|fridge|kitchen|need|want|to|make|cook)\b/iu', '', $clean));
-        if (mb_strlen($clean, 'UTF-8') >= 3 && !in_array($clean, $extracted, true)) {
+        $clean = trim(preg_replace('/\b(i|have|some|few|leftover|little|bit|of|in|my|fridge|kitchen|need|want|to|make|cook|recipe|banana|banane)\b/iu', '', $clean));
+        if (mb_strlen($clean, 'UTF-8') >= 2 && !in_array($clean, $extracted, true)) {
             $extracted[] = $clean;
         }
     }
 }
+
+$extractedDisplay = array_map(fn($c) => translateCanonicalIngredient($c, $lang), $extracted);
 
 // 2. Query Catalog Recipes for match scoring
 $matchedCatalog = findRecipesByIngredients($pdo, $extracted);
@@ -94,6 +118,8 @@ if ($diet === 'jain') {
 $formattedCatalog = [];
 foreach (array_slice($matchedCatalog, 0, 4) as $catRecipe) {
     $catImg = str_starts_with($catRecipe['image'], 'http') ? $catRecipe['image'] : UPLOAD_URL . $catRecipe['image'];
+    $matchedTranslated = array_map(fn($i) => translateIngredientText($i, $lang), array_slice($catRecipe['matched_ingredients'] ?? [], 0, 4));
+    $missingTranslated = array_map(fn($i) => translateIngredientText($i, $lang), array_slice($catRecipe['missing_ingredients'] ?? [], 0, 4));
     $formattedCatalog[] = [
         'id' => $catRecipe['id'],
         'title' => tRecipeTitle($catRecipe),
@@ -101,8 +127,9 @@ foreach (array_slice($matchedCatalog, 0, 4) as $catRecipe) {
         'image' => $catImg,
         'category' => tCategory($catRecipe['category_slug'] ?? '', $catRecipe['category_name'] ?? 'Indian'),
         'match_percentage' => $catRecipe['match_percentage'] ?? 50,
-        'matched_ingredients' => array_slice($catRecipe['matched_ingredients'] ?? [], 0, 4),
-        'missing_ingredients' => array_slice($catRecipe['missing_ingredients'] ?? [], 0, 4),
+        'matched_ingredients' => $matchedTranslated,
+        'missing_ingredients' => $missingTranslated,
+        'missing_ingredients_raw' => array_slice($catRecipe['missing_ingredients'] ?? [], 0, 4),
         'cook_time' => formatTime((int)$catRecipe['prep_time'] + (int)$catRecipe['cook_time'])
     ];
 }
@@ -324,6 +351,7 @@ echo json_encode([
     'success' => true,
     'prompt' => $prompt,
     'extracted_ingredients' => $extracted,
+    'extracted_ingredients_display' => $extractedDisplay,
     'catalog_matches' => $formattedCatalog,
     'ai_creations' => $aiCreations
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);

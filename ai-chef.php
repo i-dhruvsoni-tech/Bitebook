@@ -50,15 +50,10 @@ $activePresets = $presets[$lang] ?? $presets['en'];
                     <textarea id="aiPromptInput" class="form-control ai-textarea" rows="3" placeholder="<?= e(t('ai_chef_placeholder')) ?>"></textarea>
                     
                     <div class="ai-input-bottom-bar">
-                        <button type="button" id="aiVoiceBtn" class="ai-voice-btn" title="Speak into microphone" style="display: inline-flex; align-items: center; gap: 6px;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                            <span id="voiceStatusText"><?= t('ai_chef_voice_tip') ?></span>
-                        </button>
-                        
                         <div class="ai-diet-selector">
                             <label><input type="radio" name="aiDiet" value="all" checked> <?= $lang === 'gu' ? 'બધા' : ($lang === 'hi' ? 'सभी' : 'All') ?></label>
                             <label><input type="radio" name="aiDiet" value="veg"> <?= $lang === 'gu' ? 'શુદ્ધ શાકાહારી' : ($lang === 'hi' ? 'शुद्ध शाकाहारी' : 'Pure Veg') ?></label>
-                            <label><input type="radio" name="aiDiet" value="jain"> <?= $lang === 'gu' ? 'જૈન' : ($lang === 'hi' ? 'જૈન' : 'Jain (No Root)') ?></label>
+                            <label><input type="radio" name="aiDiet" value="jain"> <?= $lang === 'gu' ? 'જૈન' : ($lang === 'hi' ? 'जैन' : 'Jain (No Root)') ?></label>
                             <label><input type="radio" name="aiDiet" value="quick"> &le; 20 <?= $lang === 'gu' ? 'મિનિટ' : ($lang === 'hi' ? 'मिनट' : 'Mins') ?></label>
                         </div>
 
@@ -68,6 +63,23 @@ $activePresets = $presets[$lang] ?? $presets['en'];
                     </div>
                 </div>
             </form>
+
+            <!-- Quick Tap Pantry Ingredients (Localized for Non-English Users) -->
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 14px;">
+                <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); align-self: center; margin-right: 4px;">
+                    <?= $lang === 'gu' ? 'સામગ્રી ઉમેરો:' : ($lang === 'hi' ? 'सामग्री चुनें:' : 'Quick Add:') ?>
+                </span>
+                <?php
+                $quickTap = [
+                    'en' => ['Potato', 'Tomato', 'Onion', 'Besan', 'Curd', 'Rice', 'Methi', 'Sev', 'Jaggery', 'Ginger-Chili'],
+                    'hi' => ['आलू', 'टमाटर', 'प्याज', 'बेसन', 'दही', 'चावल', 'मेथी', 'सेव', 'गुड़', 'अदरक-मिर्च'],
+                    'gu' => ['બટાટા', 'ટામેટા', 'ડુંગળી', 'બેસન', 'દહીં', 'ભાત', 'મેથી', 'સેવ', 'ગોળ', 'આદુ-મરચા']
+                ];
+                foreach ($quickTap[$lang] ?? $quickTap['en'] as $qt):
+                ?>
+                    <button type="button" class="preset-chip quick-ing-chip" data-ing="<?= e($qt) ?>" style="font-size: 0.78rem; padding: 4px 10px;">+ <?= e($qt) ?></button>
+                <?php endforeach; ?>
+            </div>
 
             <!-- Quick Inspiration Prompts -->
             <div class="ai-quick-presets">

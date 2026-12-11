@@ -275,8 +275,9 @@ $categories = getCategories($pdo);
                         <?= t(strtolower($recipe['difficulty'])) ?>
                     </span>
                     <?php if (!empty($recipe['video_url'])): ?>
-                        <span class="badge" style="position: absolute; bottom: 12px; left: 12px; background: rgba(239, 68, 68, 0.92); color: #fff; font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; z-index: 2;">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Video
+                        <?php $platform = getVideoPlatformInfo($recipe['video_url']); ?>
+                        <span class="badge" style="position: absolute; bottom: 12px; left: 12px; background: <?= ($platform && $platform['platform'] === 'instagram') ? 'linear-gradient(45deg, #f09433 0%, #dc2743 50%, #bc1888 100%)' : (($platform && $platform['platform'] === 'facebook') ? '#1877F2' : 'rgba(239, 68, 68, 0.95)') ?>; color: #fff; font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; z-index: 2;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> <?= e($platform['name'] ?? 'Video') ?>
                         </span>
                     <?php endif; ?>
 

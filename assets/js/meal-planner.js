@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Bitebook - Meal Planner Interactivity
  * Features: Assign Dish to Slot, Persistent LocalStorage + DB Sync, Clear Slot, Reset Week, Shopping List Export
  */
@@ -49,12 +49,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderSlotDish(slotContent, day, meal, dish) {
         const dishUrl = dish.slug ? `recipe.php?slug=${dish.slug}` : `recipe.php?id=${dish.id}`;
+        const cleanImg = (dish.image || '').replace('/ajax/uploads/', '/uploads/');
         slotContent.innerHTML = `
             <div class="planned-recipe-item" data-recipe-id="${dish.id}">
-                <img src="${dish.image}" alt="${escapeHtml(dish.title)}" class="planned-thumb">
+                <img src="${cleanImg}" alt="${escapeHtml(dish.title)}" class="planned-thumb">
                 <div class="planned-info">
                     <a href="${dishUrl}" class="planned-title" target="_blank">${escapeHtml(dish.title)}</a>
-                    <span class="planned-meta">â±ï¸ ${dish.time}</span>
+                    <span class="planned-meta">⏱️ ${dish.time}</span>
                 </div>
                 <button type="button" class="btn-clear-slot" title="Remove Dish">&times;</button>
             </div>
@@ -98,12 +99,15 @@ document.addEventListener('DOMContentLoaded', () => {
             // Remove from localPlan
             if (localPlan[day] && localPlan[day][meal]) {
                 delete localPlan[day][meal];
+                if (Object.keys(localPlan[day]).length === 0) {
+                    delete localPlan[day];
+                }
                 localStorage.setItem('Bitebook_meal_plan', JSON.stringify(localPlan));
             }
 
             slotContent.innerHTML = `
                 <button type="button" class="btn-assign-slot" data-day="${day}" data-meal="${meal}">
-                    + Plan ${meal.charAt(0).toUpperCase() + meal.slice(1)}
+                    + ${meal.charAt(0).toUpperCase() + meal.slice(1)}
                 </button>
             `;
 
@@ -185,7 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const slotContent = slot.querySelector('.meal-slot-content');
                     slotContent.innerHTML = `
                         <button type="button" class="btn-assign-slot" data-day="${day}" data-meal="${meal}">
-                            + Plan ${meal.charAt(0).toUpperCase() + meal.slice(1)}
+                            + ${meal.charAt(0).toUpperCase() + meal.slice(1)}
                         </button>
                     `;
                 });
@@ -210,7 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const allRecipes = window.ALL_Bitebook_RECIPES || [];
+            const allRecipes = window.ALL_BITBOOK_RECIPES || window.ALL_Bitebook_RECIPES || [];
             const collectedIngredients = [];
 
             plannedRecipeIds.forEach(id => {
@@ -251,9 +255,96 @@ document.addEventListener('DOMContentLoaded', () => {
             }).catch(() => {});
 
             if (window.showToast) {
-                window.showToast(`Exported ${collectedIngredients.length} ingredients to Shopping List! ðŸ›’`, 'success');
+                window.showToast(`Exported ${collectedIngredients.length} ingredients to Shopping List! 🛒`, 'success');
             } else {
                 alert(`Exported ${collectedIngredients.length} ingredients to your Shopping List!`);
+            }
+        });
+    }
+
+    // ----------------------------------------------------
+    // AI Weekly Planner Integration
+    // ----------------------------------------------------
+    const openAiModalBtn = document.getElementById('openAiPlannerModalBtn');
+    const aiModal = document.getElementById('aiPlannerModal');
+    const closeAiModalBtn = document.getElementById('closeAiPlannerModalBtn');
+    const aiForm = document.getElementById('aiPlannerForm');
+    const aiLoading = document.getElementById('aiPlannerLoading');
+
+    if (openAiModalBtn && aiModal) {
+        openAiModalBtn.addEventListener('click', () => {
+            aiModal.style.display = 'flex';
+        });
+    }
+
+    if (closeAiModalBtn && aiModal) {
+        closeAiModalBtn.addEventListener('click', () => {
+            aiModal.style.display = 'none';
+        });
+    }
+
+    if (aiForm) {
+        aiForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const diet = aiForm.querySelector('input[name="ai_diet"]:checked')?.value || 'vegetarian';
+            const goal = aiForm.querySelector('input[name="ai_goal"]:checked')?.value || 'balanced';
+            const familySize = parseInt(aiForm.querySelector('select[name="ai_family_size"]')?.value || '4', 10);
+            const spice = aiForm.querySelector('select[name="ai_spice"]')?.value || 'medium';
+
+            aiForm.style.display = 'none';
+            if (aiLoading) aiLoading.style.display = 'block';
+
+            try {
+                const res = await fetch('ajax/ai-planner.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        diet: diet,
+                        goal: goal,
+                        family_size: familySize,
+                        spice: spice
+                    })
+                });
+
+                const data = await res.json();
+
+                if (data.success && data.plan) {
+                    localPlan = data.plan;
+                    localStorage.setItem('Bitebook_meal_plan', JSON.stringify(localPlan));
+
+                    // Re-render each slot
+                    document.querySelectorAll('.meal-slot').forEach(slot => {
+                        const day = slot.getAttribute('data-day');
+                        const meal = slot.getAttribute('data-meal');
+                        const slotContent = slot.querySelector('.meal-slot-content');
+
+                        if (localPlan[day] && localPlan[day][meal]) {
+                            renderSlotDish(slotContent, day, meal, localPlan[day][meal]);
+                        } else {
+                            slotContent.innerHTML = `
+                                <button type="button" class="btn-assign-slot" data-day="${day}" data-meal="${meal}">
+                                    + ${meal.charAt(0).toUpperCase() + meal.slice(1)}
+                                </button>
+                            `;
+                        }
+                    });
+
+                    aiModal.style.display = 'none';
+                    if (window.showToast) {
+                        window.showToast('✨ AI generated and applied your weekly meal plan!', 'success');
+                    } else {
+                        alert(data.summary || 'Weekly meal plan generated successfully!');
+                    }
+                } else {
+                    alert(data.error || 'Unable to generate plan. Please try again.');
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Network error connecting to AI Chef. Please try again.');
+            } finally {
+                aiForm.style.display = 'block';
+                if (aiLoading) aiLoading.style.display = 'none';
             }
         });
     }

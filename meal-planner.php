@@ -48,7 +48,10 @@ if ($userId) {
             </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button type="button" id="exportPlanToShoppingBtn" class="btn btn-primary btn-sm" style="display: inline-flex; align-items: center; gap: 6px;">
+            <button type="button" id="openAiPlannerModalBtn" class="btn btn-primary btn-sm" style="display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #FF6B35, #E11D48); border: none; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);">
+                <?= getSvgIcon('sparkles') ?> <span>AI Weekly Planner</span>
+            </button>
+            <button type="button" id="exportPlanToShoppingBtn" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 6px;">
                 <?= getSvgIcon('cart') ?> <?= t('add_to_shopping_list') ?>
             </button>
             <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 6px;">
@@ -140,6 +143,101 @@ if ($userId) {
                     <button type="button" class="btn btn-secondary btn-sm select-dish-btn"><?= t('empty_slot') ?></button>
                 </div>
             <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+
+<!-- AI Weekly Planner Interactive Quiz Modal -->
+<div id="aiPlannerModal" class="cook-mode-modal" style="display: none;" role="dialog" aria-modal="true">
+    <div class="cook-mode-content" style="max-width: 600px; padding: 28px; border-radius: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.4rem;">✨</span>
+                <h3 style="margin: 0; font-size: 1.35rem; color: var(--text-primary);">AI Weekly Planner</h3>
+            </div>
+            <button type="button" id="closeAiPlannerModalBtn" class="btn btn-secondary btn-sm">✕</button>
+        </div>
+
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px;">
+            Answer a few quick questions about your dietary needs and weekly routine. AI will automatically design a complete 7-day breakfast, lunch, and dinner schedule for you!
+        </p>
+
+        <form id="aiPlannerForm">
+            <!-- Question 1: Diet Preference -->
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label class="form-label" style="font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; display: block;">
+                    1. What is your diet preference?
+                </label>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+                    <label style="display: flex; align-items: center; gap: 6px; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; background: var(--bg-card); font-size: 0.88rem;">
+                        <input type="radio" name="ai_diet" value="vegetarian" checked> Vegetarian
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 6px; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; background: var(--bg-card); font-size: 0.88rem;">
+                        <input type="radio" name="ai_diet" value="jain"> Pure Jain (No Root Veg)
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 6px; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; background: var(--bg-card); font-size: 0.88rem;">
+                        <input type="radio" name="ai_diet" value="all"> All Diets
+                    </label>
+                </div>
+            </div>
+
+            <!-- Question 2: Weekly Goal -->
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label class="form-label" style="font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; display: block;">
+                    2. What is your primary meal goal this week?
+                </label>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+                    <label style="display: flex; align-items: center; gap: 6px; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; background: var(--bg-card); font-size: 0.88rem;">
+                        <input type="radio" name="ai_goal" value="balanced" checked> 🥗 Nutritious &amp; Balanced
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 6px; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; background: var(--bg-card); font-size: 0.88rem;">
+                        <input type="radio" name="ai_goal" value="quick-easy"> ⚡ Quick &amp; Under 30 Mins
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 6px; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; background: var(--bg-card); font-size: 0.88rem;">
+                        <input type="radio" name="ai_goal" value="authentic-traditional"> 🍲 Traditional Authentic
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 6px; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; background: var(--bg-card); font-size: 0.88rem;">
+                        <input type="radio" name="ai_goal" value="weight-loss"> 🏃 Calorie-Smart &amp; Light
+                    </label>
+                </div>
+            </div>
+
+            <!-- Question 3 & 4: Family Size and Spice Level -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 22px;">
+                <div class="form-group">
+                    <label class="form-label" style="font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; display: block;">
+                        3. How many people?
+                    </label>
+                    <select name="ai_family_size" class="form-control">
+                        <option value="1">1 Person (Solo)</option>
+                        <option value="2">2 People (Couple)</option>
+                        <option value="4" selected>4 People (Standard Family)</option>
+                        <option value="6">6+ People (Large Family)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" style="font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; display: block;">
+                        4. Preferred spice level?
+                    </label>
+                    <select name="ai_spice" class="form-control">
+                        <option value="mild">Mild &amp; Sweet</option>
+                        <option value="medium" selected>Medium Spice (Standard)</option>
+                        <option value="spicy">Zesty Kathiyawadi Spicy 🔥</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Generate Action -->
+            <button type="submit" id="generateAiPlanBtn" class="btn btn-primary btn-lg" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #FF6B35, #E11D48); border: none;">
+                <span>✨ Generate &amp; Apply My Weekly Plan</span>
+            </button>
+        </form>
+
+        <div id="aiPlannerLoading" style="display: none; text-align: center; padding: 24px 0;">
+            <div class="ai-spark-dot" style="width: 24px; height: 24px; margin: 0 auto 12px; display: inline-block; animation: pulse 1s infinite alternate;"></div>
+            <p style="font-weight: 600; color: var(--text-primary); margin: 0;">AI Chef is tailoring your 7-day schedule...</p>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">Balancing nutrients, flavors, and prep times...</span>
         </div>
     </div>
 </div>

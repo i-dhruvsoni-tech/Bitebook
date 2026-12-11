@@ -21,6 +21,7 @@ if (!defined('SITE_URL')) {
         $baseDir = substr($projectRoot, strlen($docRoot));
     } elseif (isset($_SERVER['SCRIPT_NAME'])) {
         $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+        $scriptDir = preg_replace('#/(ajax|admin|includes|database)(/.*)?$#', '', $scriptDir);
         $baseDir = ($scriptDir === '/' || $scriptDir === '\\' || $scriptDir === '.') ? '' : $scriptDir;
     }
 
